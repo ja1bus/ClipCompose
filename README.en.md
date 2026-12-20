@@ -14,7 +14,7 @@ This repository contains the source code of the publicly released ClipCompose.
 - Pinned templates: pin up to three templates (pinned 1–3) and run each with its own shortcut without opening the chooser (automatic paste can be set for each slot)
 - Shortcuts (normal mode and pinned 1–3, not set by default) and optional automatic paste into the window you were using when you pressed the shortcut
 - If the source app marked the copied text as excluded from clipboard history (for example), the result gets the same marks
-- Export the categories you choose, import (add) categories you choose from a file, and restore by replacing all templates (JSON). Up to 20 states before imports and deletions are kept, and Restore an earlier state… brings one back
+- Export the categories you choose, import (add) categories you choose from a file (optionally replacing an existing category you pick, even one with a different name, after checking what will change), and restore by replacing all templates (JSON). Up to 20 states before imports and deletions are kept, and Restore an earlier state… brings one back
 - Start when you sign in to Windows (Microsoft Store version, off by default), and turn the startup notification on or off
 - English and Japanese user interface (follows the Windows display language, or can be set in Settings)
 

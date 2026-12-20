@@ -26,18 +26,26 @@
                 <!-- チェックはカテゴリ ID に結び付けた値（スクロール・検索で別の行へ移らない）。行の選択中は Space でも切り替える。 -->
                 <CheckBox IsChecked="{Binding IsChecked}" Focusable="False" VerticalAlignment="Center"
                           AutomationProperties.Name="{Binding Name}" />
-                <TextBlock Grid.Column="1" Text="{Binding Name}" Margin="6,0,8,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="1" Text="{Binding Name}" Margin="6,0,8,0" VerticalAlignment="Center"
+                           TextWrapping="{Binding NameWrapping}" TextTrimming="CharacterEllipsis" />
                 <TextBlock Grid.Column="2" Text="{Binding CountText}" Foreground="#666" VerticalAlignment="Center" />
-                <!-- 追加インポートだけ: 取り込み後の名前・取り込み方（同名のカテゴリがある場合は追加か置き換えを選ぶ） -->
-                <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="6,3,0,0"
+                <!-- 追加インポートだけ: 取り込み方・取り込んだ後の名前・競合の理由と直し方（名前は省略せずに折り返す） -->
+                <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Margin="6,3,0,2"
                             Visibility="{Binding ShowDetail, Converter={StaticResource BoolToVisibility}}">
-                    <ComboBox Width="190" SelectedIndex="{Binding ModeIndex}" Margin="0,0,8,0"
-                              Visibility="{Binding HasSameName, Converter={StaticResource BoolToVisibility}}"
-                              AutomationProperties.Name="{x:Static l:Strings.SelectModeLabel}">
-                        <ComboBoxItem Content="{x:Static l:Strings.SelectModeAdd}" />
-                        <ComboBoxItem Content="{x:Static l:Strings.SelectModeReplace}" />
-                    </ComboBox>
-                    <TextBlock Text="{Binding ResultText}" Foreground="#555" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="320" />
+                    <ComboBox Width="290" HorizontalAlignment="Left" ItemsSource="{Binding Modes}" SelectedItem="{Binding SelectedMode}"
+                              DisplayMemberPath="Text" IsTextSearchEnabled="False"
+                              PreviewKeyDown="OnModeKeyDown" PreviewMouseWheel="OnModeWheel"
+                              AutomationProperties.Name="{Binding ModeName}" AutomationProperties.HelpText="{Binding DetailText}" />
+                    <TextBlock Text="{Binding ResultText}" Foreground="#555" FontSize="12" TextWrapping="Wrap" Margin="0,3,0,0" />
+                    <StackPanel Visibility="{Binding HasIssue, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="{Binding IssueText}" Foreground="Firebrick" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,3" />
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="{x:Static l:Strings.ButtonSwitchToAdd}" Click="OnSwitchToAdd" Margin="0,0,6,0"
+                                    AutomationProperties.Name="{Binding SwitchToAddName}" AutomationProperties.HelpText="{Binding IssueText}" />
+                            <Button Content="{x:Static l:Strings.ButtonChooseAgain}" Click="OnChooseAgain"
+                                    AutomationProperties.Name="{Binding ChooseAgainName}" AutomationProperties.HelpText="{Binding IssueText}" />
+                        </StackPanel>
+                    </StackPanel>
                 </StackPanel>
             </Grid>
         </DataTemplate>
@@ -60,6 +68,9 @@
                 <Button Content="{x:Static l:Strings.SelectNoneVisible}" Click="OnSelectNone" />
             </StackPanel>
         </DockPanel>
+        <!-- 競合のある行（検索で隠れていても分かるように、一覧の下にも出す） -->
+        <TextBlock x:Name="ConflictText" DockPanel.Dock="Bottom" Margin="0,6,0,0" Foreground="Firebrick" TextWrapping="Wrap" Visibility="Collapsed"
+                   AutomationProperties.LiveSetting="Polite" />
         <TextBlock x:Name="SummaryText" DockPanel.Dock="Bottom" Margin="0,8,0,0" TextWrapping="Wrap" />
         <TextBlock x:Name="NoteText" DockPanel.Dock="Bottom" Margin="0,8,0,0" Foreground="#555" FontSize="12" TextWrapping="Wrap" />
         <Grid>

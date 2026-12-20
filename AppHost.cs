@@ -583,55 +583,129 @@ public sealed class AppHost : IDisposable
     }
 
     /// <summary>
-    /// 追加インポート（仕様書 §11）。ファイルから選んだカテゴリを、既存のデータを残して取り込む。
-    /// 現在のデータを before-import として残してから、結合した全体を一度だけ保存する。未保存の確認は呼び出し側で済ませている。
+    /// 追加インポート（仕様書 §11・§17.6）。ファイルから選んだカテゴリを、既存のデータを残して取り込む。未保存の確認は呼び出し側で済ませている。
+    /// 取り込みの間は、選択画面での並べ替え・固定なども含めて、外部で変更されたファイルを上書きしない。
     /// </summary>
     public void ImportAppend(Window owner)
     {
-        if (ChooseImportFile(owner) is not { } file) return;
-        if (file.Categories.Count == 0)
+        _templates.Disk.Protecting = _settingsStore.Disk.Protecting = true;
+        try
         {
-            ShowMessage(Strings.ImportNoCategories, MessageBoxImage.Information, owner);
-            return;
+            if (!TemplatesBlocked && _templates.Disk.Check() is { IsSame: false } check)
+            {
+                ShowMessage(check.Problem, MessageBoxImage.Warning, owner);
+                return;
+            }
+            if (ChooseImportFile(owner) is not { } file || _exiting) return;
+            if (file.Categories.Count == 0)
+            {
+                ShowMessage(Strings.ImportNoCategories, MessageBoxImage.Information, owner);
+                return;
+            }
+            var choices = file.Categories
+                .Select(c => new CategoryChoice(c, file.CountIn(c.Id), new ImportChoice(LibraryMerge.SameName(Library, c.Name)?.Id)))
+                .ToList();
+            MergePlan? shown = null;
+            ImportPreview? done = null;
+            var flow = new ImportFlow(
+                all => shown = ShowMergePlan(file, all),
+                (dialog, choice) => TargetSelectWindow.Ask(dialog, Library, choice.Category, choice.Count, choice.Import!),
+                dialog => ConfirmImport(dialog, file, choices, shown!, out done));
+            CategorySelectWindow.AskImport(owner, choices, flow);
+            if (done is null || _exiting) return;
+            var replaced = done.Plan.Steps.Count(s => s.IsReplace);
+            ShowMessage(string.Format(Strings.ImportAppendDoneFormat, done.Plan.Steps.Count - replaced, replaced, done.Plan.Steps.Sum(s => s.TemplateCount)),
+                MessageBoxImage.Information, owner);
         }
-        var current = Library;
-        var choices = file.Categories
-            .Select(c => new CategoryChoice(c, file.CountIn(c.Id), LibraryMerge.SameName(current, c.Name) is not null, forImport: true))
-            .ToList();
-        var chosen = CategorySelectWindow.Ask(owner, Strings.ImportSelectPrompt, Strings.ImportSelectNote, Strings.ImportSelectOk, choices,
-            all => ShowMergePlan(current, file, all));
-        if (chosen is null) return;
-        // 選んでいる間に保存済みのデータが変わっていても、最新の内容に対して組み立て直す。
-        var plan = LibraryMerge.Plan(Library, file, chosen.ToDictionary(c => c.Category.Id, c => c.Mode));
-        var merged = LibraryMerge.Apply(Library, file, plan);
-        var outcome = ImportProcedure.SaveRemoving(_templates, _settingsStore, _settings, merged.Library, merged.RemovedTemplateIds, "before-import");
-        _settings = outcome.Settings;
-        if (!outcome.Succeeded)
+        finally
         {
-            RefreshStatus();
-            ShowMessage(outcome.Problem, MessageBoxImage.Warning, owner);
-            return;
+            _templates.Disk.Protecting = _settingsStore.Disk.Protecting = false;
         }
-        Library = merged.Library;
-        _settingsWindow?.ReloadAfterReplace();
-        RefreshStatus();
-        var added = plan.Count(p => p.Mode == MergeMode.AddAsNew);
-        var replaced = plan.Count - added;
-        ShowMessage(string.Format(Strings.ImportAppendDoneFormat, added, replaced, plan.Sum(p => p.TemplateCount)), MessageBoxImage.Information, owner);
     }
 
-    /// <summary>選択画面の各行に、取り込んだ後の名前・取り込み方を表示する。</summary>
-    private static void ShowMergePlan(TemplateLibrary current, TemplateLibrary file, IReadOnlyList<CategoryChoice> all)
+    /// <summary>
+    /// 選択画面の確定。置き換えがあれば内容を確認してから保存する。選択画面を閉じてよければ true（保存した・やめた）、
+    /// 指定を残して選び直すなら false。
+    /// </summary>
+    /// <param name="shown">選択画面の行に表示している計画。</param>
+    /// <param name="done">保存した内容（保存していなければ null）。</param>
+    private bool ConfirmImport(Window dialog, TemplateLibrary file, IReadOnlyList<CategoryChoice> choices, MergePlan shown, out ImportPreview? done)
     {
-        var plan = LibraryMerge.Plan(current, file, all.Where(c => c.IsChecked).ToDictionary(c => c.Category.Id, c => c.Mode))
-            .ToDictionary(p => p.Source.Id);
+        done = null;
+        var requests = Requests(choices);
+        var notice = "";
+        while (true)
+        {
+            var preview = ImportPreview.Build(Library, _settings, file, requests);
+            if (preview.HasIssues) return Stay(Strings.ImportDataChanged); // 表示していない競合が増えた
+            if (!preview.HasReplace)
+            {
+                // 確認画面を出さないので、行に表示した結果と違えば保存しない。
+                if (!ImportPreview.SameSteps(shown, preview.Plan)) return Stay(Strings.ImportDataChanged);
+            }
+            else
+            {
+                // 確認の前に分かる問題は先に伝える（取り込み方やチェックを変えて続けられる）。
+                if (SettingsBlocked) return Stay(string.Format(Strings.ImportSettingsBlockedFormat, _settingsStore.FilePath));
+                var size = _templates.CanSave(preview.Result.Library);
+                if (!size.Succeeded) return Stay(size.Problem);
+                var answer = ImportConfirmWindow.Ask(dialog, preview, notice);
+                if (_exiting || answer == ImportConfirmAnswer.Cancel) return true;
+                if (answer == ImportConfirmAnswer.Back) return false;
+            }
+
+            // 確認している間に、選択画面などでデータ・固定が変わっていないか。
+            if (!preview.IsBuiltFrom(Library, _settings))
+            {
+                var latest = ImportPreview.Build(Library, _settings, file, requests);
+                if (latest.HasIssues) return Stay(Strings.ImportDataChanged);
+                if (!latest.SameOutcome(preview))
+                {
+                    notice = Strings.ImportDataChanged;
+                    continue;
+                }
+                preview = latest;
+            }
+
+            var outcome = ImportProcedure.Append(_templates, _settingsStore, _settings, preview);
+            _settings = outcome.Settings;
+            if (!outcome.Succeeded)
+            {
+                ErrorLog.Write($"Importing categories failed: {outcome.Failure}");
+                RefreshStatus();
+                if (!outcome.MustStop) return Stay(outcome.Problem);
+                ShowMessage(outcome.Problem, MessageBoxImage.Warning, dialog);
+                return true;
+            }
+            Library = preview.Result.Library;
+            _settingsWindow?.ReloadAfterReplace();
+            RefreshStatus();
+            done = preview;
+            return true;
+        }
+
+        bool Stay(string message)
+        {
+            ShowMessage(message, MessageBoxImage.Warning, dialog);
+            return _exiting;
+        }
+    }
+
+    private static Dictionary<Guid, MergeRequest> Requests(IReadOnlyList<CategoryChoice> choices) =>
+        choices.Where(c => c.IsChecked).ToDictionary(c => c.Category.Id, c => c.Import!.ToRequest());
+
+    /// <summary>選択画面の各行に、取り込んだ後の名前・取り込み方・競合を表示する。</summary>
+    private MergePlan ShowMergePlan(TemplateLibrary file, IReadOnlyList<CategoryChoice> all)
+    {
+        var plan = LibraryMerge.Plan(Library, file, Requests(all));
+        var steps = plan.Steps.ToDictionary(p => p.Source.Id);
+        var issues = plan.Issues.ToLookup(i => i.Source.Id);
         foreach (var choice in all)
         {
-            choice.ResultText = !plan.TryGetValue(choice.Category.Id, out var step) ? ""
-                : step.Mode == MergeMode.ReplaceContents ? string.Format(Strings.ImportResultReplaceFormat, step.ResultName)
-                : step.ResultName == choice.Name ? string.Format(Strings.ImportResultAddFormat, step.ResultName)
-                : string.Format(Strings.ImportResultRenamedFormat, step.ResultName);
+            choice.ResultText = steps.TryGetValue(choice.Category.Id, out var step) ? ImportText.Result(step, choice.Import!.Kind) : "";
+            choice.IssueText = string.Join(Environment.NewLine, issues[choice.Category.Id].Select(ImportText.Issue));
         }
+        return plan;
     }
 
     /// <summary>全件置換で復元（ファイルの内容ですべてを置き換える）。未保存の確認は呼び出し側で済ませている。</summary>
@@ -710,7 +784,7 @@ public sealed class AppHost : IDisposable
             ShowMessage(Strings.ExportNoCategories, MessageBoxImage.Information, owner);
             return;
         }
-        var choices = library.Categories.Select(c => new CategoryChoice(c, library.CountIn(c.Id), hasSameName: false, forImport: false)).ToList();
+        var choices = library.Categories.Select(c => new CategoryChoice(c, library.CountIn(c.Id))).ToList();
         var chosen = CategorySelectWindow.Ask(owner, Strings.ExportSelectPrompt, Strings.ExportSelectNote, Strings.ExportSelectOk, choices);
         if (chosen is null) return;
         var subset = library.Subset(chosen.Select(c => c.Category.Id));

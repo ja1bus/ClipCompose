@@ -58,7 +58,7 @@ public sealed class DataTransferTests : IDisposable
     {
         var file = TemplateLibrary.Empty.AddCategory("A");
         var imported = file.Library!.AddTemplate(file.Id, "pinned", "file body", _pinned).Library!; // 同じ ID を含むファイル
-        var merged = LibraryMerge.Apply(_current, imported, LibraryMerge.Plan(_current, imported, new Dictionary<Guid, MergeMode> { [file.Id] = MergeMode.AddAsNew }));
+        var merged = LibraryMerge.Apply(_current, imported, MergeTestExtensions.PlanByName(_current, imported, new Dictionary<Guid, MergeMode> { [file.Id] = MergeMode.AddAsNew }));
         var outcome = ImportProcedure.SaveRemoving(_templates, _settings, Pinned(), merged.Library, merged.RemovedTemplateIds, "before-import");
         Assert.True(outcome.Succeeded, outcome.Problem);
         Assert.Equal(_pinned, outcome.Settings.Slot(1).TemplateId); // 固定はそのまま
@@ -73,7 +73,7 @@ public sealed class DataTransferTests : IDisposable
     {
         var file = TemplateLibrary.Empty.AddCategory("A");
         var imported = file.Library!.AddTemplate(file.Id, "new only", "x").Library!;
-        var merged = LibraryMerge.Apply(_current, imported, LibraryMerge.Plan(_current, imported, new Dictionary<Guid, MergeMode> { [file.Id] = MergeMode.ReplaceContents }));
+        var merged = LibraryMerge.Apply(_current, imported, MergeTestExtensions.PlanByName(_current, imported, new Dictionary<Guid, MergeMode> { [file.Id] = MergeMode.ReplaceContents }));
         Assert.Contains(_pinned, merged.RemovedTemplateIds);
         var outcome = ImportProcedure.SaveRemoving(_templates, _settings, Pinned(), merged.Library, merged.RemovedTemplateIds, "before-import");
         Assert.True(outcome.Succeeded, outcome.Problem);
@@ -87,7 +87,7 @@ public sealed class DataTransferTests : IDisposable
     {
         var file = TemplateLibrary.Empty.AddCategory("New");
         var imported = file.Library!.AddTemplate(file.Id, "n", "x").Library!;
-        var merged = LibraryMerge.Apply(_current, imported, LibraryMerge.Plan(_current, imported, new Dictionary<Guid, MergeMode> { [file.Id] = MergeMode.AddAsNew }));
+        var merged = LibraryMerge.Apply(_current, imported, MergeTestExtensions.PlanByName(_current, imported, new Dictionary<Guid, MergeMode> { [file.Id] = MergeMode.AddAsNew }));
         var before = File.ReadAllBytes(_templates.FilePath);
         using (new FileStream(_templates.FilePath, FileMode.Open, FileAccess.Read, FileShare.Read))
         {

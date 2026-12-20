@@ -9,6 +9,10 @@
     <NeutralLanguage>en</NeutralLanguage>
   </PropertyGroup>
   <ItemGroup>
+    <!-- 保存の手順を段階ごとに確かめるテスト用。 -->
+    <InternalsVisibleTo Include="ClipCompose.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- Visual Studio なしで（dotnet build だけで）型付きのアクセス用クラス ClipCompose.Core.Localization.Strings を生成する。XAML の x:Static から使うため public。 -->
     <EmbeddedResource Update="Localization\Strings.resx">
       <StronglyTypedLanguage>CSharp</StronglyTypedLanguage>

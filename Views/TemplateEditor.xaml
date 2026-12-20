@@ -106,6 +106,7 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
@@ -119,7 +120,10 @@
                 <TextBox x:Name="NameBox" Grid.Row="1" Grid.Column="1" Margin="0,0,0,4" Padding="2" TextChanged="OnEditorChanged" />
                 <TextBlock Grid.Row="2" Text="{x:Static l:Strings.EditorCategory}" VerticalAlignment="Center" Margin="0,0,8,4" />
                 <ComboBox x:Name="EditorCategoryBox" Grid.Row="2" Grid.Column="1" Margin="0,0,0,4" DisplayMemberPath="Name" SelectionChanged="OnEditorChanged" />
-                <DockPanel Grid.Row="3" Grid.ColumnSpan="2">
+                <!-- 保存済みのテンプレートの編集中だけ表示する。隠すときも場所は空けておく（本文欄の位置を動かさない）。 -->
+                <TextBlock x:Name="MoveHint" Grid.Row="3" Grid.Column="1" Text="{x:Static l:Strings.EditorMoveHint}" Foreground="#555" FontSize="12"
+                           TextWrapping="Wrap" Margin="0,0,0,2" Visibility="Hidden" />
+                <DockPanel Grid.Row="4" Grid.ColumnSpan="2">
                     <DockPanel DockPanel.Dock="Top" Margin="0,4,0,4">
                         <Button x:Name="InsertVariableButton" DockPanel.Dock="Right" Content="{x:Static l:Strings.EditorInsertVariable}" Click="OnInsertVariable" Margin="8,0,0,0" />
                         <TextBlock Text="{x:Static l:Strings.EditorBody}" VerticalAlignment="Center" />
@@ -130,8 +134,8 @@
                              VerticalScrollBarVisibility="Auto" FontFamily="Consolas, Yu Gothic UI" FontSize="13" Padding="4"
                              TextChanged="OnEditorChanged" />
                 </DockPanel>
-                <TextBlock Grid.Row="4" Grid.ColumnSpan="2" Text="{x:Static l:Strings.EditorVariableHint}" Foreground="#555" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0" />
-                <DockPanel Grid.Row="5" Grid.ColumnSpan="2" Margin="0,8,0,0">
+                <TextBlock Grid.Row="5" Grid.ColumnSpan="2" Text="{x:Static l:Strings.EditorVariableHint}" Foreground="#555" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0" />
+                <DockPanel Grid.Row="6" Grid.ColumnSpan="2" Margin="0,8,0,0">
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                         <Button x:Name="RevertButton" Content="{x:Static l:Strings.ButtonRevert}" Click="OnRevert" MinWidth="80" />
                         <Button x:Name="SaveButton" Content="{x:Static l:Strings.ButtonSave}" Click="OnSave" MinWidth="80" Margin="0,0,0,4" />

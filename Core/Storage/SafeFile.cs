@@ -36,7 +36,42 @@ public static class SafeFile
     /// 一時ファイル経由で置き換える。<paramref name="backupPath"/> があれば、置き換え前のファイルをそこへ残す。
     /// 失敗した場合は元のファイルを変えない（一時ファイルは消す）。
     /// </summary>
-    public static void WriteAtomic(string path, byte[] bytes, string? backupPath)
+    public static void WriteAtomic(string path, byte[] bytes, string? backupPath) => Write(path, bytes, temp =>
+    {
+        if (File.Exists(path)) File.Replace(temp, path, backupPath, ignoreMetadataErrors: true);
+        else File.Move(temp, path);
+    });
+
+    private static void Write(string path, byte[] bytes, Action<string> commit)
+    {
+        var temp = WriteTemp(path, bytes);
+        try
+        {
+            commit(temp);
+        }
+        catch
+        {
+            TryDelete(temp);
+            throw;
+        }
+    }
+
+    /// <summary>新しい内容を一時ファイルに書き終えた状態で返す。確定しなければ、Dispose で一時ファイルを消す。</summary>
+    internal static PendingFile Prepare(string path, byte[] bytes) => new(path, WriteTemp(path, bytes));
+
+    /// <summary>書き終えてフラッシュした一時ファイル。確定の直前にほかのファイルを照合できるよう、書き込みと確定を分ける。</summary>
+    internal sealed class PendingFile(string path, string temp) : IDisposable
+    {
+        /// <summary>既存のファイルだけを置き換える。途中で無くなっていれば失敗する（新しく作らない）。</summary>
+        public void ReplaceExisting(string backupPath) => File.Replace(temp, path, backupPath, ignoreMetadataErrors: true);
+
+        /// <summary>新しく作る。途中でファイルが現れていれば失敗する（上書きしない）。</summary>
+        public void CreateNew() => File.Move(temp, path, overwrite: false);
+
+        public void Dispose() => TryDelete(temp);
+    }
+
+    private static string WriteTemp(string path, byte[] bytes)
     {
         if (bytes.LongLength > MaxBytes) throw new FileTooLargeException(bytes.LongLength);
         var directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
@@ -49,8 +84,7 @@ public static class SafeFile
                 stream.Write(bytes);
                 stream.Flush(flushToDisk: true);
             }
-            if (File.Exists(path)) File.Replace(temp, path, backupPath, ignoreMetadataErrors: true);
-            else File.Move(temp, path);
+            return temp;
         }
         catch
         {

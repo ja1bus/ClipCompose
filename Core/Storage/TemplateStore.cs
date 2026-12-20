@@ -66,7 +66,11 @@ public sealed class TemplateStore
         Directory = directory;
         _now = now ?? (() => DateTime.Now);
         _log = log;
+        Disk = new DiskBaseline(FilePath);
     }
+
+    /// <summary>外部の変更の照合と書き込みの保護（仕様書 §17.4）。</summary>
+    public DiskBaseline Disk { get; }
 
     public string Directory { get; }
 
@@ -79,14 +83,16 @@ public sealed class TemplateStore
 
     public TemplateLoad Load()
     {
-        var path = FilePath;
-        if (!File.Exists(path))
+        var parsed = ReadFile(FilePath, out var bytes, out var missing);
+        if (missing)
         {
             SaveBlocked = false;
+            Disk.Accept(DiskStamp.None);
             return new(LoadKind.Missing, TemplateLibrary.Empty, "");
         }
-        var parsed = ReadFile(path);
         SaveBlocked = !parsed.Succeeded;
+        if (parsed.Succeeded) Disk.Accept(DiskStamp.From(bytes!));
+        else Disk.Clear();
         return parsed.Succeeded
             ? new(LoadKind.Loaded, parsed.Library!, "")
             : new(LoadKind.Failed, TemplateLibrary.Empty, parsed.Problem);
@@ -95,7 +101,9 @@ public sealed class TemplateStore
     public StoreResult Save(TemplateLibrary library)
     {
         if (SaveBlocked) return new(false, string.Format(Strings.SaveBlockedFormat, FilePath));
-        return Write(FilePath, library, BackupPath);
+        var writable = Disk.BeforeWrite();
+        if (!writable.Succeeded) return writable;
+        return WriteData(TemplateFileFormat.Serialize(library), BackupPath);
     }
 
     /// <summary>バックアップの内容を全件検証して返す（まだ置き換えない）。</summary>
@@ -129,9 +137,27 @@ public sealed class TemplateStore
     /// </summary>
     public StoreResult SaveAfterCopy(TemplateLibrary library, string label)
     {
+        var ready = Prepare(library, out var bytes);
+        if (!ready.Succeeded) return ready;
+        ready = Disk.BeforeWrite();
+        return ready.Succeeded ? SaveAfterCopy(bytes, label) : ready;
+    }
+
+    /// <summary>保存する内容を作り、保存が止まっていないか・上限に収まるかを確かめる（何も書かない）。</summary>
+    internal StoreResult Prepare(TemplateLibrary library, out byte[] bytes)
+    {
+        bytes = [];
         if (SaveBlocked) return new(false, string.Format(Strings.SaveBlockedFormat, FilePath));
-        var bytes = TemplateFileFormat.Serialize(library);
-        if (bytes.LongLength > SafeFile.MaxBytes) return TooLarge(FilePath);
+        bytes = TemplateFileFormat.Serialize(library);
+        return bytes.LongLength > SafeFile.MaxBytes ? TooLarge(FilePath) : StoreResult.Ok;
+    }
+
+    /// <summary>この内容を保存できるか（保存の停止・上限）。何も書かない。</summary>
+    public StoreResult CanSave(TemplateLibrary library) => Prepare(library, out _);
+
+    /// <summary><see cref="Prepare"/> で作った内容を、現在のファイルを写してから保存する。</summary>
+    internal StoreResult SaveAfterCopy(byte[] bytes, string label)
+    {
         string? copied = null;
         if (File.Exists(FilePath))
         {
@@ -144,10 +170,52 @@ public sealed class TemplateStore
                 return new(false, string.Format(Strings.SaveFailedFormat, FilePath, ex.Message));
             }
         }
-        var result = Write(FilePath, bytes, BackupPath);
+        var result = WriteData(bytes, BackupPath);
         // 保存に成功した後だけ古い退避ファイルを消す（失敗を繰り返して古い写しが押し出されないように）。
         if (result.Succeeded) PruneSideCopies(copied);
         return result;
+    }
+
+    /// <summary>
+    /// 追加インポートの保存（仕様書 §17.5）。新しい内容を一時ファイルに書き終えてから照合し、直後に確定する（照合と確定の間を短くするため）。
+    /// 最後に読み書きした内容のファイルがある場合は、写しを作って照合してから既存のファイルだけを置き換える。
+    /// 無い場合（初回）は新しく作るだけ。どちらも、途中で消えた・現れたファイルを作り直したり上書きしたりしない。
+    /// </summary>
+    /// <param name="beforeWrite">確定の直前の照合（設定ファイル）。一致しなければ確定しない。</param>
+    internal DiskCheck SaveChecked(byte[] bytes, string label, Func<DiskCheck>? beforeWrite, out StoreResult result)
+    {
+        string? copied = null;
+        var replace = Disk.Exists;
+        try
+        {
+            using var pending = SafeFile.Prepare(FilePath, bytes);
+            if (replace)
+            {
+                copied = SafeFile.CopyAside(FilePath, label, _now());
+                var copy = Disk.CheckCopy(copied);
+                if (!copy.IsSame) return Stop(copy, out result);
+            }
+            if (beforeWrite?.Invoke() is { IsSame: false } other) return Stop(other, out result);
+            if (replace) pending.ReplaceExisting(BackupPath);
+            else pending.CreateNew();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            result = new(false, string.Format(Strings.SaveFailedFormat, FilePath, ex.Message));
+            // 消えた・現れたことが原因なら、その案内にする。
+            var now = Disk.Check();
+            return now.State is DiskState.Changed or DiskState.Missing ? Stop(now, out result) : DiskCheck.Same;
+        }
+        Disk.Accept(DiskStamp.From(bytes));
+        PruneSideCopies(copied);
+        result = StoreResult.Ok;
+        return DiskCheck.Same;
+
+        static DiskCheck Stop(DiskCheck check, out StoreResult result)
+        {
+            result = new(false, check.Problem);
+            return check;
+        }
     }
 
     /// <summary>
@@ -222,14 +290,28 @@ public sealed class TemplateStore
             return new(false, string.Format(Strings.SaveFailedFormat, FilePath, ex.Message));
         }
         // 壊れたファイルを退避した後は、通常の保存（.bak は壊れたファイルの前の正常なもののまま）で書く。
-        var result = Write(FilePath, library, null);
+        var result = WriteData(TemplateFileFormat.Serialize(library), null);
         if (result.Succeeded) SaveBlocked = false;
         return result;
     }
 
-    private static ParsedLibrary ReadFile(string path)
+    /// <summary>templates.json に書く。成功した内容を照合の基準にする。</summary>
+    private StoreResult WriteData(byte[] bytes, string? backupPath)
     {
-        byte[] bytes;
+        var result = Write(FilePath, bytes, backupPath);
+        if (result.Succeeded) Disk.Accept(DiskStamp.From(bytes));
+        return result;
+    }
+
+    private static ParsedLibrary ReadFile(string path) => ReadFile(path, out _, out _);
+
+    /// <param name="missing">
+    /// ファイルが無かったか。File.Exists はアクセスできないときも false になるため、開いた結果で判断する（仕様書 §17.4）。
+    /// </param>
+    private static ParsedLibrary ReadFile(string path, out byte[]? bytes, out bool missing)
+    {
+        bytes = null;
+        missing = false;
         try
         {
             bytes = SafeFile.ReadLimited(path);
@@ -240,6 +322,7 @@ public sealed class TemplateStore
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            missing = ex is FileNotFoundException or DirectoryNotFoundException;
             return new(null, string.Format(Strings.LoadFailedFormat, path, ex.Message));
         }
         var parsed = TemplateFileFormat.Parse(bytes);

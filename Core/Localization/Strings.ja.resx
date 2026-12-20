@@ -557,7 +557,7 @@
     <value>取り込み方</value>
   </data>
   <data name="SelectModeReplace" xml:space="preserve">
-    <value>中身を置き換え</value>
+    <value>同名カテゴリの中身を置き換え</value>
   </data>
   <data name="SelectNoMatch" xml:space="preserve">
     <value>一致するカテゴリはありません</value>
@@ -904,5 +904,196 @@
   </data>
   <data name="RestoreDoneFormat" xml:space="preserve">
     <value>以前の状態に戻しました（カテゴリ {0} 件、テンプレート {1} 件）。</value>
+  </data>
+  <data name="DiskChangedFormat" xml:space="preserve">
+    <value>ファイルがアプリの外で変更されているため、保存しませんでした。
+ClipCompose を再起動して読み直してから、もう一度操作してください。今のテンプレートを残す場合は、先に［エクスポート…］を使ってください。
+
+{0}</value>
+  </data>
+  <data name="DiskMissingFormat" xml:space="preserve">
+    <value>ファイルが無くなっているため、保存しませんでした。
+ファイルを元の場所に戻してから、もう一度操作してください。今のテンプレートを残す場合は、［エクスポート…］を使ってください。
+
+{0}</value>
+  </data>
+  <data name="DiskUnreadableFormat" xml:space="preserve">
+    <value>ファイルが変更されていないかを確認できないため、保存しませんでした。
+{0}
+
+{1}</value>
+  </data>
+  <data name="ImportSettingsBlockedFormat" xml:space="preserve">
+    <value>設定ファイルを読み込めず、解除する固定を確認できないため、カテゴリの置き換えはできません。新規追加はできます。
+
+{0}</value>
+  </data>
+  <data name="ImportPinsUnknownFormat" xml:space="preserve">
+    <value>テンプレートは変更していません。
+取り込みの途中で設定ファイルが変わったか、確認できなくなったため、解除した次の固定を元に戻していません: {0}
+今の設定ファイルの状態を確認してください。</value>
+  </data>
+  <data name="ImportPinsLostFormat" xml:space="preserve">
+    <value>テンプレートは変更していません。
+固定を元に戻せなかったため、次の固定は解除されたままです: {0}</value>
+  </data>
+  <data name="ImportDataChanged" xml:space="preserve">
+    <value>データが変わったため、内容を計算し直しました。もう一度確認してください。</value>
+  </data>
+  <data name="ImportSlotFormat" xml:space="preserve">
+    <value>固定 {0}「{1}」</value>
+  </data>
+  <data name="QuotedFormat" xml:space="preserve">
+    <value>「{0}」</value>
+  </data>
+  <data name="QuotedHiddenFormat" xml:space="preserve">
+    <value>「{0}」（検索で隠れています）</value>
+  </data>
+  <data name="ListSeparator" xml:space="preserve">
+    <value>、</value>
+  </data>
+  <data name="ImportResultTargetFormat" xml:space="preserve">
+    <value>置き換え先:「{0}」 → 取り込み後も同じ名前</value>
+  </data>
+  <data name="ImportResultTargetRenamedFormat" xml:space="preserve">
+    <value>置き換え先:「{0}」 → 取り込み後:「{1}」</value>
+  </data>
+  <data name="ImportIssueTargetMissing" xml:space="preserve">
+    <value>置き換え先のカテゴリが無くなっています。</value>
+  </data>
+  <data name="ImportIssueTargetSharedFormat" xml:space="preserve">
+    <value>{0} も同じカテゴリを置き換え先にしています。</value>
+  </data>
+  <data name="ImportIssueNameInUseFormat" xml:space="preserve">
+    <value>「{0}」に変更できません。既存のカテゴリ {1} が使っている名前です。</value>
+  </data>
+  <data name="ImportIssueNameSharedFormat" xml:space="preserve">
+    <value>取り込んだ後の名前が {0} と重なります。</value>
+  </data>
+  <data name="ImportConflictsFormat" xml:space="preserve">
+    <value>次のカテゴリの取り込み方を直してください: {0}</value>
+  </data>
+  <data name="ImportConflictsMoreFormat" xml:space="preserve">
+    <value>ほか {0} 件</value>
+  </data>
+  <data name="ImportSummaryReplaceFormat" xml:space="preserve">
+    <value>カテゴリ {0} 件を置き換えます。</value>
+  </data>
+  <data name="ImportSummaryAddFormat" xml:space="preserve">
+    <value>カテゴリ {0} 件を新規追加します。</value>
+  </data>
+  <data name="ImportSummaryDeleteFormat" xml:space="preserve">
+    <value>テンプレート {0} 件を削除します。</value>
+  </data>
+  <data name="ImportSummaryUnpinFormat" xml:space="preserve">
+    <value>固定 {0} 件を解除します。</value>
+  </data>
+  <data name="ImportDetailSourceFormat" xml:space="preserve">
+    <value>取り込み元:「{0}」</value>
+  </data>
+  <data name="ImportDetailTargetFormat" xml:space="preserve">
+    <value>置き換え先:「{0}」</value>
+  </data>
+  <data name="ImportDetailNameKeptFormat" xml:space="preserve">
+    <value>取り込み後の名前:「{0}」（変更なし）</value>
+  </data>
+  <data name="ImportDetailNameChangedFormat" xml:space="preserve">
+    <value>取り込み後の名前:「{0}」（変更あり）</value>
+  </data>
+  <data name="ImportDetailCountFormat" xml:space="preserve">
+    <value>テンプレート: {0} 件 → {1} 件</value>
+  </data>
+  <data name="ImportDetailBreakdownFormat" xml:space="preserve">
+    <value>（{0}）</value>
+  </data>
+  <data name="ImportDetailUpdatedFormat" xml:space="preserve">
+    <value>同名を更新 {0} 件</value>
+  </data>
+  <data name="ImportDetailNewFormat" xml:space="preserve">
+    <value>新規 {0} 件</value>
+  </data>
+  <data name="ImportDetailRemovedFormat" xml:space="preserve">
+    <value>削除 {0} 件</value>
+  </data>
+  <data name="ImportDetailAllDeleted" xml:space="preserve">
+    <value>中のテンプレートはすべて削除されます。</value>
+  </data>
+  <data name="ImportDetailUnpinFormat" xml:space="preserve">
+    <value>解除される固定: {0}</value>
+  </data>
+  <data name="ImportDetailDeletedFormat" xml:space="preserve">
+    <value>削除されるテンプレート（{0} 件）:</value>
+  </data>
+  <data name="ImportDetailAddedHeader" xml:space="preserve">
+    <value>新規追加するカテゴリ:</value>
+  </data>
+  <data name="ImportDetailAddedFormat" xml:space="preserve">
+    <value>「{0}」（{1} 件）</value>
+  </data>
+  <data name="ImportConfirmTitle" xml:space="preserve">
+    <value>取り込む内容の確認</value>
+  </data>
+  <data name="ImportConfirmNote" xml:space="preserve">
+    <value>取り込む前のデータは、データのフォルダーに残します。</value>
+  </data>
+  <data name="ButtonImportRun" xml:space="preserve">
+    <value>置き換える</value>
+  </data>
+  <data name="ButtonBack" xml:space="preserve">
+    <value>戻る</value>
+  </data>
+  <data name="ImportSelectReview" xml:space="preserve">
+    <value>内容を確認…</value>
+  </data>
+  <data name="SelectModeNew" xml:space="preserve">
+    <value>新規追加</value>
+  </data>
+  <data name="SelectModeTarget" xml:space="preserve">
+    <value>選んだカテゴリを置き換え</value>
+  </data>
+  <data name="SelectModeChoose" xml:space="preserve">
+    <value>置き換え先を選ぶ…</value>
+  </data>
+  <data name="SelectModeNameFormat" xml:space="preserve">
+    <value>「{0}」の取り込み方</value>
+  </data>
+  <data name="ButtonSwitchToAdd" xml:space="preserve">
+    <value>新規追加に変更</value>
+  </data>
+  <data name="ButtonSwitchToAddNameFormat" xml:space="preserve">
+    <value>「{0}」を新規追加に変更</value>
+  </data>
+  <data name="ButtonChooseAgain" xml:space="preserve">
+    <value>置き換え先を選び直す…</value>
+  </data>
+  <data name="ButtonChooseAgainNameFormat" xml:space="preserve">
+    <value>「{0}」の置き換え先を選び直す</value>
+  </data>
+  <data name="TargetTitle" xml:space="preserve">
+    <value>置き換え先を選ぶ</value>
+  </data>
+  <data name="TargetSourceFormat" xml:space="preserve">
+    <value>取り込み元:「{0}」（{1} 件）</value>
+  </data>
+  <data name="TargetPrompt" xml:space="preserve">
+    <value>置き換える既存のカテゴリを選んでください。</value>
+  </data>
+  <data name="TargetNone" xml:space="preserve">
+    <value>置き換え先: 未選択</value>
+  </data>
+  <data name="TargetChosenFormat" xml:space="preserve">
+    <value>置き換え先:「{0}」（{1} 件）</value>
+  </data>
+  <data name="TargetRenameFormat" xml:space="preserve">
+    <value>カテゴリ名も「{0}」に変更する</value>
+  </data>
+  <data name="TargetRenameInUseFormat" xml:space="preserve">
+    <value>「{0}」は別のカテゴリが使用中のため、名前は変更できません。</value>
+  </data>
+  <data name="ButtonDecide" xml:space="preserve">
+    <value>決定</value>
+  </data>
+  <data name="EditorMoveHint" xml:space="preserve">
+    <value>カテゴリを変更して保存すると、別のカテゴリに移動できます。</value>
   </data>
 </root>

@@ -122,7 +122,7 @@ public sealed class LibraryOperationsTests
     {
         var (current, a, b, empty) = Sample();
         var file = File(("New", ["n1", "n2"]), ("Other", ["o1"]));
-        var plan = LibraryMerge.Plan(current, file, All(file));
+        var plan = MergeTestExtensions.PlanByName(current, file, All(file));
         var merged = LibraryMerge.Apply(current, file, plan).Library;
         Assert.Equal(["A", "B", "Empty", "New", "Other"], merged.Categories.Select(c => c.Name));
         Assert.Equal(current.Categories, merged.Categories.Take(3)); // 既存はそのまま
@@ -140,7 +140,7 @@ public sealed class LibraryOperationsTests
     {
         var (current, _, _, _) = Sample();
         var file = File(("New", ["n1"]), ("Skip", ["s1"]));
-        var plan = LibraryMerge.Plan(current, file, new Dictionary<Guid, MergeMode> { [file.Categories[0].Id] = MergeMode.AddAsNew });
+        var plan = MergeTestExtensions.PlanByName(current, file, new Dictionary<Guid, MergeMode> { [file.Categories[0].Id] = MergeMode.AddAsNew });
         var merged = LibraryMerge.Apply(current, file, plan).Library;
         Assert.DoesNotContain(merged.Categories, c => c.Name == "Skip");
         Assert.DoesNotContain(merged.Templates, t => t.Name == "s1");
@@ -152,9 +152,9 @@ public sealed class LibraryOperationsTests
         var (current, _, _, _) = Sample();
         var withImported = current.AddCategory("A" + Strings.ImportSuffix).Library!;
         var file = File(("a", ["x"]), ("B", ["y"]));
-        var plan = LibraryMerge.Plan(withImported, file, All(file));
-        Assert.Equal("a" + string.Format(Strings.ImportSuffixNumberedFormat, 2), plan[0].ResultName); // 「A（取り込み）」は既にある
-        Assert.Equal("B" + Strings.ImportSuffix, plan[1].ResultName);
+        var plan = MergeTestExtensions.PlanByName(withImported, file, All(file));
+        Assert.Equal("a" + string.Format(Strings.ImportSuffixNumberedFormat, 2), plan.Steps[0].ResultName); // 「A（取り込み）」は既にある
+        Assert.Equal("B" + Strings.ImportSuffix, plan.Steps[1].ResultName);
         var merged = LibraryMerge.Apply(withImported, file, plan).Library;
         Assert.Equal(merged.Categories.Count, merged.Categories.Select(c => c.Name.ToUpperInvariant()).Distinct().Count());
         foreach (var c in merged.Categories) Assert.Equal(LibraryError.None, TemplateRules.CheckName(c.Name, TemplateRules.CategoryNameMax, out _));
@@ -166,7 +166,7 @@ public sealed class LibraryOperationsTests
         var name = new string('長', TemplateRules.CategoryNameMax);
         var current = TemplateLibrary.Empty.AddCategory(name).Library!;
         var file = File((name, ["t"]));
-        var step = Assert.Single(LibraryMerge.Plan(current, file, All(file)));
+        var step = Assert.Single(MergeTestExtensions.PlanByName(current, file, All(file)).Steps);
         Assert.Equal(LibraryError.None, TemplateRules.CheckName(step.ResultName, TemplateRules.CategoryNameMax, out _));
         Assert.EndsWith(Strings.ImportSuffix, step.ResultName);
     }
@@ -176,8 +176,8 @@ public sealed class LibraryOperationsTests
     {
         var (current, _, _, _) = Sample();
         var file = File(("New", ["n1"]));
-        var once = LibraryMerge.Apply(current, file, LibraryMerge.Plan(current, file, All(file))).Library;
-        var twice = LibraryMerge.Apply(once, file, LibraryMerge.Plan(once, file, All(file))).Library;
+        var once = LibraryMerge.Apply(current, file, MergeTestExtensions.PlanByName(current, file, All(file))).Library;
+        var twice = LibraryMerge.Apply(once, file, MergeTestExtensions.PlanByName(once, file, All(file))).Library;
         Assert.Equal(["A", "B", "Empty", "New", "New" + Strings.ImportSuffix], twice.Categories.Select(c => c.Name));
     }
 
@@ -188,8 +188,8 @@ public sealed class LibraryOperationsTests
         var a1 = current.TemplatesIn(a).First(t => t.Name == "a1");
         var a2 = current.TemplatesIn(a).First(t => t.Name == "a2");
         var file = File(("a", ["A1", "new"]));
-        var plan = LibraryMerge.Plan(current, file, All(file, MergeMode.ReplaceContents));
-        var step = Assert.Single(plan);
+        var plan = MergeTestExtensions.PlanByName(current, file, All(file, MergeMode.ReplaceContents));
+        var step = Assert.Single(plan.Steps);
         Assert.Equal(MergeMode.ReplaceContents, step.Mode);
         Assert.Equal("A", step.ResultName); // 既存の名前のまま
         var result = LibraryMerge.Apply(current, file, plan);
@@ -203,13 +203,14 @@ public sealed class LibraryOperationsTests
     }
 
     [Fact]
-    public void Replace_without_a_same_named_category_adds_it()
+    public void Replace_without_the_target_category_is_a_conflict()
     {
+        // 次期版（1.4.0〜）: 置き換え先が無くても追加には変えない（案件 20261220-import-replace-target の AC-22）。
         var (current, _, _, _) = Sample();
         var file = File(("New", ["n1"]));
-        var step = Assert.Single(LibraryMerge.Plan(current, file, All(file, MergeMode.ReplaceContents)));
-        Assert.Equal(MergeMode.AddAsNew, step.Mode);
-        Assert.Equal("New", step.ResultName);
+        var plan = LibraryMerge.Plan(current, file, new Dictionary<Guid, MergeRequest> { [file.Categories[0].Id] = MergeRequest.Replace(Guid.NewGuid()) });
+        Assert.Equal(MergeMode.ReplaceContents, Assert.Single(plan.Steps).Mode);
+        Assert.Equal(MergeIssueKind.TargetMissing, Assert.Single(plan.Issues).Kind);
     }
 
     // ---- 一覧の行・検索 ----

@@ -168,6 +168,10 @@ public partial class TemplateEditor : UserControl
 
         var editing = _editing is not null || _editingNew;
         EditorPanel.IsEnabled = editing;
+        // 新規・複製の編集中は、カテゴリを変えても移動にならないので案内しない。
+        var canMove = _editing is not null && !_editingNew;
+        MoveHint.Visibility = canMove ? Visibility.Visible : Visibility.Hidden;
+        System.Windows.Automation.AutomationProperties.SetHelpText(EditorCategoryBox, canMove ? Strings.EditorMoveHint : "");
         SaveButton.IsEnabled = editing && !blocked && IsDirty;
         RevertButton.IsEnabled = editing && IsDirty;
         EditorStateText.Text = !editing ? Strings.EditorNoSelection

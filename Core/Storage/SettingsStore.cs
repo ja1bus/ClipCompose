@@ -33,7 +33,11 @@ public sealed class SettingsStore
     public SettingsStore(string directory)
     {
         Directory = directory;
+        Disk = new DiskBaseline(FilePath);
     }
+
+    /// <summary>外部の変更の照合と書き込みの保護（仕様書 §17.4）。</summary>
+    public DiskBaseline Disk { get; }
 
     /// <summary>%LOCALAPPDATA%\ClipCompose（設定・テンプレート・ログ）。パッケージ版でないとき。</summary>
     public static string DefaultDirectory => DataDirectory(null);
@@ -60,11 +64,6 @@ public sealed class SettingsStore
     public SettingsLoad Load()
     {
         var path = FilePath;
-        if (!File.Exists(path))
-        {
-            SaveBlocked = false;
-            return new(LoadKind.Missing, new AppSettings(), "", []);
-        }
         string problem;
         try
         {
@@ -90,7 +89,15 @@ public sealed class SettingsStore
             settings.SchemaVersion = AppSettings.CurrentSchemaVersion;
             fixes.AddRange(SettingsNormalizer.Normalize(settings));
             SaveBlocked = false;
+            Disk.Accept(DiskStamp.From(bytes)); // 移行・補正をしても、基準は読み込んだ内容
             return new(LoadKind.Loaded, settings, "", fixes);
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            // File.Exists はアクセスできないときも false になるため、開いた結果で「無い」と判断する（仕様書 §17.4）。
+            SaveBlocked = false;
+            Disk.Accept(DiskStamp.None);
+            return new(LoadKind.Missing, new AppSettings(), "", []);
         }
         catch (JsonException ex)
         {
@@ -109,6 +116,7 @@ public sealed class SettingsStore
         SettingsLoad Fail(string reason)
         {
             SaveBlocked = true;
+            Disk.Clear();
             return new(LoadKind.Failed, new AppSettings(), string.Format(Strings.LoadFailedFormat, path, reason), []);
         }
     }
@@ -150,15 +158,23 @@ public sealed class SettingsStore
             return new(false, string.Format(Strings.SaveFailedFormat, FilePath, ex.Message));
         }
         SaveBlocked = false;
-        return Save(defaults);
+        return Write(defaults);
     }
 
     public StoreResult Save(AppSettings settings)
     {
         if (SaveBlocked) return new(false, string.Format(Strings.SaveBlockedFormat, FilePath));
+        var writable = Disk.BeforeWrite();
+        return writable.Succeeded ? Write(settings) : writable;
+    }
+
+    private StoreResult Write(AppSettings settings)
+    {
         try
         {
-            SafeFile.WriteAtomic(FilePath, JsonSerializer.SerializeToUtf8Bytes(settings, TypeInfo), FilePath + ".bak");
+            var bytes = JsonSerializer.SerializeToUtf8Bytes(settings, TypeInfo);
+            SafeFile.WriteAtomic(FilePath, bytes, FilePath + ".bak");
+            Disk.Accept(DiskStamp.From(bytes));
             return StoreResult.Ok;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

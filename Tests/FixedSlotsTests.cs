@@ -518,7 +518,7 @@ public sealed class FixedSlotRulesTests : IDisposable
         var fileLib = file.Library!.AddTemplate(file.Id, "返信", "別の本文").Library!;
         fileLib = fileLib.AddTemplate(file.Id, "新規", "new").Library!;
 
-        var plan = LibraryMerge.Plan(data.Library, fileLib, new Dictionary<Guid, MergeMode> { [file.Id] = MergeMode.ReplaceContents });
+        var plan = MergeTestExtensions.PlanByName(data.Library, fileLib, new Dictionary<Guid, MergeMode> { [file.Id] = MergeMode.ReplaceContents });
         var merged = LibraryMerge.Apply(data.Library, fileLib, plan);
         var outcome = ImportProcedure.SaveRemoving(templates, store, settings, merged.Library, merged.RemovedTemplateIds, "before-import");
         Assert.True(outcome.Succeeded);

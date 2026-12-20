@@ -557,7 +557,7 @@ Choose a recovery option first.</value>
     <value>How to import</value>
   </data>
   <data name="SelectModeReplace" xml:space="preserve">
-    <value>Replace its contents</value>
+    <value>Replace the category with the same name</value>
   </data>
   <data name="SelectNoMatch" xml:space="preserve">
     <value>No matching categories</value>
@@ -904,5 +904,196 @@ The current data is kept before it is replaced, so you can come back to it. All 
   </data>
   <data name="RestoreDoneFormat" xml:space="preserve">
     <value>Restored the earlier state: {0} categories, {1} templates.</value>
+  </data>
+  <data name="DiskChangedFormat" xml:space="preserve">
+    <value>The file was changed outside ClipCompose, so nothing was saved to it.
+Restart ClipCompose to read it again, then try again. To keep the templates shown now, use [Export…] first.
+
+{0}</value>
+  </data>
+  <data name="DiskMissingFormat" xml:space="preserve">
+    <value>The file is no longer there, so nothing was saved.
+Put the file back where it was, then try again. To keep the templates shown now, use [Export…].
+
+{0}</value>
+  </data>
+  <data name="DiskUnreadableFormat" xml:space="preserve">
+    <value>Could not check whether the file was changed, so nothing was saved to it.
+{0}
+
+{1}</value>
+  </data>
+  <data name="ImportSettingsBlockedFormat" xml:space="preserve">
+    <value>The settings file could not be read, so the pins to remove are unknown. Categories cannot be replaced now. You can still add them as new categories.
+
+{0}</value>
+  </data>
+  <data name="ImportPinsUnknownFormat" xml:space="preserve">
+    <value>The templates were not changed.
+The settings file was changed or could not be checked during the import, so these removed pins were not put back: {0}
+Check the current state of the settings file.</value>
+  </data>
+  <data name="ImportPinsLostFormat" xml:space="preserve">
+    <value>The templates were not changed.
+These pins are still removed because they could not be put back: {0}</value>
+  </data>
+  <data name="ImportDataChanged" xml:space="preserve">
+    <value>The data has changed, so the result was calculated again. Please check it again.</value>
+  </data>
+  <data name="ImportSlotFormat" xml:space="preserve">
+    <value>Pin {0} "{1}"</value>
+  </data>
+  <data name="QuotedFormat" xml:space="preserve">
+    <value>"{0}"</value>
+  </data>
+  <data name="QuotedHiddenFormat" xml:space="preserve">
+    <value>"{0}" (hidden by the search)</value>
+  </data>
+  <data name="ListSeparator" xml:space="preserve">
+    <value>, </value>
+  </data>
+  <data name="ImportResultTargetFormat" xml:space="preserve">
+    <value>Replaces "{0}" → the name stays the same</value>
+  </data>
+  <data name="ImportResultTargetRenamedFormat" xml:space="preserve">
+    <value>Replaces "{0}" → renamed to "{1}"</value>
+  </data>
+  <data name="ImportIssueTargetMissing" xml:space="preserve">
+    <value>The category to replace no longer exists.</value>
+  </data>
+  <data name="ImportIssueTargetSharedFormat" xml:space="preserve">
+    <value>The same category is also replaced by {0}.</value>
+  </data>
+  <data name="ImportIssueNameInUseFormat" xml:space="preserve">
+    <value>Cannot rename to "{0}": the existing category {1} uses this name.</value>
+  </data>
+  <data name="ImportIssueNameSharedFormat" xml:space="preserve">
+    <value>The name after importing is the same as {0}.</value>
+  </data>
+  <data name="ImportConflictsFormat" xml:space="preserve">
+    <value>Fix how these categories are imported: {0}</value>
+  </data>
+  <data name="ImportConflictsMoreFormat" xml:space="preserve">
+    <value>and {0} more</value>
+  </data>
+  <data name="ImportSummaryReplaceFormat" xml:space="preserve">
+    <value>Categories to replace: {0}.</value>
+  </data>
+  <data name="ImportSummaryAddFormat" xml:space="preserve">
+    <value>Categories to add: {0}.</value>
+  </data>
+  <data name="ImportSummaryDeleteFormat" xml:space="preserve">
+    <value>Templates to delete: {0}.</value>
+  </data>
+  <data name="ImportSummaryUnpinFormat" xml:space="preserve">
+    <value>Pins to remove: {0}.</value>
+  </data>
+  <data name="ImportDetailSourceFormat" xml:space="preserve">
+    <value>From the file: "{0}"</value>
+  </data>
+  <data name="ImportDetailTargetFormat" xml:space="preserve">
+    <value>Replaces: "{0}"</value>
+  </data>
+  <data name="ImportDetailNameKeptFormat" xml:space="preserve">
+    <value>Name after importing: "{0}" (not changed)</value>
+  </data>
+  <data name="ImportDetailNameChangedFormat" xml:space="preserve">
+    <value>Name after importing: "{0}" (changed)</value>
+  </data>
+  <data name="ImportDetailCountFormat" xml:space="preserve">
+    <value>Templates: {0} → {1}</value>
+  </data>
+  <data name="ImportDetailBreakdownFormat" xml:space="preserve">
+    <value> ({0})</value>
+  </data>
+  <data name="ImportDetailUpdatedFormat" xml:space="preserve">
+    <value>same name, updated: {0}</value>
+  </data>
+  <data name="ImportDetailNewFormat" xml:space="preserve">
+    <value>new: {0}</value>
+  </data>
+  <data name="ImportDetailRemovedFormat" xml:space="preserve">
+    <value>deleted: {0}</value>
+  </data>
+  <data name="ImportDetailAllDeleted" xml:space="preserve">
+    <value>All templates in this category will be deleted.</value>
+  </data>
+  <data name="ImportDetailUnpinFormat" xml:space="preserve">
+    <value>Pins to remove: {0}</value>
+  </data>
+  <data name="ImportDetailDeletedFormat" xml:space="preserve">
+    <value>Templates to delete ({0}):</value>
+  </data>
+  <data name="ImportDetailAddedHeader" xml:space="preserve">
+    <value>Added as new categories:</value>
+  </data>
+  <data name="ImportDetailAddedFormat" xml:space="preserve">
+    <value>"{0}" (templates: {1})</value>
+  </data>
+  <data name="ImportConfirmTitle" xml:space="preserve">
+    <value>Check before importing</value>
+  </data>
+  <data name="ImportConfirmNote" xml:space="preserve">
+    <value>The current data is kept in the data folder first.</value>
+  </data>
+  <data name="ButtonImportRun" xml:space="preserve">
+    <value>Replace</value>
+  </data>
+  <data name="ButtonBack" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="ImportSelectReview" xml:space="preserve">
+    <value>Review…</value>
+  </data>
+  <data name="SelectModeNew" xml:space="preserve">
+    <value>Add as new</value>
+  </data>
+  <data name="SelectModeTarget" xml:space="preserve">
+    <value>Replace the chosen category</value>
+  </data>
+  <data name="SelectModeChoose" xml:space="preserve">
+    <value>Choose a category to replace…</value>
+  </data>
+  <data name="SelectModeNameFormat" xml:space="preserve">
+    <value>How to import "{0}"</value>
+  </data>
+  <data name="ButtonSwitchToAdd" xml:space="preserve">
+    <value>Change to add as new</value>
+  </data>
+  <data name="ButtonSwitchToAddNameFormat" xml:space="preserve">
+    <value>Change "{0}" to add as new</value>
+  </data>
+  <data name="ButtonChooseAgain" xml:space="preserve">
+    <value>Choose another category…</value>
+  </data>
+  <data name="ButtonChooseAgainNameFormat" xml:space="preserve">
+    <value>Choose another category for "{0}"</value>
+  </data>
+  <data name="TargetTitle" xml:space="preserve">
+    <value>Choose a category to replace</value>
+  </data>
+  <data name="TargetSourceFormat" xml:space="preserve">
+    <value>From the file: "{0}" (templates: {1})</value>
+  </data>
+  <data name="TargetPrompt" xml:space="preserve">
+    <value>Choose the existing category to replace.</value>
+  </data>
+  <data name="TargetNone" xml:space="preserve">
+    <value>Category to replace: not chosen</value>
+  </data>
+  <data name="TargetChosenFormat" xml:space="preserve">
+    <value>Category to replace: "{0}" (templates: {1})</value>
+  </data>
+  <data name="TargetRenameFormat" xml:space="preserve">
+    <value>Also rename the category to "{0}"</value>
+  </data>
+  <data name="TargetRenameInUseFormat" xml:space="preserve">
+    <value>The name cannot be changed because another category uses "{0}".</value>
+  </data>
+  <data name="ButtonDecide" xml:space="preserve">
+    <value>Choose</value>
+  </data>
+  <data name="EditorMoveHint" xml:space="preserve">
+    <value>Change the category and save to move this template to another category.</value>
   </data>
 </root>
