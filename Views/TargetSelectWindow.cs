@@ -30,13 +30,14 @@ public sealed class TargetRow(Category category, int count)
 /// </summary>
 public sealed class TargetSelectWindow : Window
 {
+    private readonly TemplateLibrary _library;
     private readonly Category _source;
     private readonly List<TargetRow> _rows;
     private readonly TextBox _search;
     private readonly ListBox _list;
     private readonly TextBlock _noMatch;
     private readonly TextBlock _chosen;
-    private readonly CheckBox _rename;
+    private readonly RenameCheckBox _rename;
     private readonly TextBlock _renameNote;
     private readonly Button _ok;
     private TargetRow? _target;
@@ -45,6 +46,7 @@ public sealed class TargetSelectWindow : Window
 
     private TargetSelectWindow(Window owner, TemplateLibrary library, Category source, int count, ImportChoice choice)
     {
+        _library = library;
         _source = source;
         _rows = [.. library.Categories.Select(c => new TargetRow(c, library.CountIn(c.Id)))];
         Owner = owner;
@@ -96,7 +98,7 @@ public sealed class TargetSelectWindow : Window
         AutomationProperties.SetLiveSetting(_chosen, AutomationLiveSetting.Polite);
         // 名前の「_」がアクセスキーにならないよう、文字列ではなく TextBlock を入れる。
         var renameText = string.Format(Strings.TargetRenameFormat, source.Name);
-        _rename = new CheckBox { Content = new TextBlock { Text = renameText, TextWrapping = TextWrapping.Wrap }, Margin = new Thickness(0, 8, 0, 0) };
+        _rename = new RenameCheckBox { Content = new TextBlock { Text = renameText, TextWrapping = TextWrapping.Wrap }, Margin = new Thickness(0, 8, 0, 0) };
         AutomationProperties.SetName(_rename, renameText);
         _renameNote = new TextBlock
         {
@@ -140,7 +142,12 @@ public sealed class TargetSelectWindow : Window
             _target = _list.SelectedItem as TargetRow;
             UpdateState();
         };
-        _rename.Click += (_, _) => _wantRename = _rename.IsChecked == true;
+        // どの操作でも希望の値を変え、表示はそこから決める（Click は ＋・− のキーや読み上げソフトの Toggle では発生しない）。
+        _rename.ToggleRequested += (_, _) =>
+        {
+            _wantRename = _rename.IsChecked != true;
+            UpdateState();
+        };
         _ok.Click += (_, _) =>
         {
             if (_target is not null) DialogResult = true;
@@ -183,7 +190,7 @@ public sealed class TargetSelectWindow : Window
         _chosen.Text = _target is null ? Strings.TargetNone : string.Format(Strings.TargetChosenFormat, _target.Name, _target.Count.ToString("N0"));
         _ok.IsEnabled = _target is not null;
         // 置き換え先以外の既存カテゴリが使っている名前には変えられない。
-        var inUse = _rows.Any(r => r != _target && TemplateRules.SameName(r.Name, _source.Name));
+        var inUse = LibraryMerge.NameUser(_library, _target?.Category.Id, _source.Name) is not null;
         _rename.IsEnabled = !inUse && _target?.Name != _source.Name;
         _rename.IsChecked = _rename.IsEnabled && _wantRename;
         _renameNote.Visibility = inUse ? Visibility.Visible : Visibility.Collapsed;

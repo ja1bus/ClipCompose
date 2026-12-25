@@ -97,8 +97,7 @@ public static class LibraryMerge
             if (sharing.Count > 0) issues.Add(new(row.Source, MergeIssueKind.TargetShared, sharing));
             if (!row.Request.UseSourceName) continue;
             // 同時に改名・置き換えで空く予定の名前も、使用中として扱う。
-            var user = current.Categories.FirstOrDefault(c => c.Id != target.Id && TemplateRules.SameName(c.Name, row.Source.Name));
-            if (user is not null) issues.Add(new(row.Source, MergeIssueKind.NameInUse, [user.Name]));
+            if (NameUser(current, target.Id, row.Source.Name) is { } user) issues.Add(new(row.Source, MergeIssueKind.NameInUse, [user.Name]));
             // 検証済みのファイルでは名前が一意なので通常は起きない。保存前の最後の守り。
             var same = replaces.Where(r => r.Source.Id != row.Source.Id && r.Target is not null && r.Request.UseSourceName
                 && TemplateRules.SameName(r.Source.Name, row.Source.Name)).Select(r => r.Source.Name).ToList();
@@ -133,6 +132,10 @@ public static class LibraryMerge
     /// <summary>同じ名前（大小文字を区別しない）の既存カテゴリ。</summary>
     public static Category? SameName(TemplateLibrary current, string name) =>
         current.Categories.FirstOrDefault(c => TemplateRules.SameName(c.Name, name));
+
+    /// <summary>置き換え先（未選択なら null）以外で、その名前を使っている既存カテゴリ。</summary>
+    public static Category? NameUser(TemplateLibrary current, Guid? targetId, string name) =>
+        current.Categories.FirstOrDefault(c => c.Id != targetId && TemplateRules.SameName(c.Name, name));
 
     /// <summary>結合後のライブラリを作る（保存はしない）。競合が残る計画は例外にする。<paramref name="newId"/> はテスト用。</summary>
     public static MergeResult Apply(TemplateLibrary current, TemplateLibrary file, MergePlan plan, Func<Guid>? newId = null)

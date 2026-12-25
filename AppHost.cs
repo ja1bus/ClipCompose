@@ -608,7 +608,7 @@ public sealed class AppHost : IDisposable
             MergePlan? shown = null;
             ImportPreview? done = null;
             var flow = new ImportFlow(
-                all => shown = ShowMergePlan(file, all),
+                all => shown = CategoryChoice.ShowPlan(Library, file, all),
                 (dialog, choice) => TargetSelectWindow.Ask(dialog, Library, choice.Category, choice.Count, choice.Import!),
                 dialog => ConfirmImport(dialog, file, choices, shown!, out done));
             CategorySelectWindow.AskImport(owner, choices, flow);
@@ -632,7 +632,7 @@ public sealed class AppHost : IDisposable
     private bool ConfirmImport(Window dialog, TemplateLibrary file, IReadOnlyList<CategoryChoice> choices, MergePlan shown, out ImportPreview? done)
     {
         done = null;
-        var requests = Requests(choices);
+        var requests = CategoryChoice.Requests(choices);
         var notice = "";
         while (true)
         {
@@ -689,23 +689,6 @@ public sealed class AppHost : IDisposable
             ShowMessage(message, MessageBoxImage.Warning, dialog);
             return _exiting;
         }
-    }
-
-    private static Dictionary<Guid, MergeRequest> Requests(IReadOnlyList<CategoryChoice> choices) =>
-        choices.Where(c => c.IsChecked).ToDictionary(c => c.Category.Id, c => c.Import!.ToRequest());
-
-    /// <summary>選択画面の各行に、取り込んだ後の名前・取り込み方・競合を表示する。</summary>
-    private MergePlan ShowMergePlan(TemplateLibrary file, IReadOnlyList<CategoryChoice> all)
-    {
-        var plan = LibraryMerge.Plan(Library, file, Requests(all));
-        var steps = plan.Steps.ToDictionary(p => p.Source.Id);
-        var issues = plan.Issues.ToLookup(i => i.Source.Id);
-        foreach (var choice in all)
-        {
-            choice.ResultText = steps.TryGetValue(choice.Category.Id, out var step) ? ImportText.Result(step, choice.Import!.Kind) : "";
-            choice.IssueText = string.Join(Environment.NewLine, issues[choice.Category.Id].Select(ImportText.Issue));
-        }
-        return plan;
     }
 
     /// <summary>全件置換で復元（ファイルの内容ですべてを置き換える）。未保存の確認は呼び出し側で済ませている。</summary>

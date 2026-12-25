@@ -15,11 +15,24 @@ using ClipCompose.Services;
 namespace ClipCompose.Views;
 
 /// <summary>取り込み方のプルダウンの項目。<see cref="Kind"/> が null の項目は、置き換え先を選ぶ画面を開く操作。</summary>
-public sealed class ImportModeItem(ImportKind? kind, string text)
+public sealed class ImportModeItem(ImportKind? kind, string text) : INotifyPropertyChanged
 {
+    private string _text = text;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
     public ImportKind? Kind { get; } = kind;
 
-    public string Text { get; } = text;
+    public string Text
+    {
+        get => _text;
+        set
+        {
+            if (_text == value) return;
+            _text = value;
+            PropertyChanged?.Invoke(this, new(nameof(Text)));
+        }
+    }
 
     public override string ToString() => Text;
 }
@@ -36,6 +49,7 @@ public sealed class CategoryChoice : INotifyPropertyChanged
     private bool _choosePending;
     private string _resultText = "";
     private string _issueText = "";
+    private RenameOption _rename = RenameOption.Hidden;
 
     /// <param name="import">追加インポートの指定（エクスポートなら null）。</param>
     public CategoryChoice(Category category, int count, ImportChoice? import = null)
@@ -153,8 +167,61 @@ public sealed class CategoryChoice : INotifyPropertyChanged
 
     public bool HasIssue => IssueText.Length > 0;
 
-    /// <summary>読み上げ用の、結果と競合の理由。</summary>
-    public string DetailText => string.Join(" ", new[] { ResultText, IssueText }.Where(s => s.Length > 0));
+    public string RenameText => string.Format(Strings.TargetRenameFormat, Name);
+
+    /// <summary>名前を取り込み元の名前に変えるか（指定は <see cref="Import"/> が持つ。変えるのは <see cref="ToggleRename"/>）。</summary>
+    public bool RenameChecked => Import?.UseSourceName == true;
+
+    public bool ShowRename => _rename != RenameOption.Hidden;
+
+    public bool CanRename => _rename == RenameOption.Available;
+
+    /// <summary>名前を変えられない理由（無ければ空文字）。</summary>
+    public string RenameNote => _rename == RenameOption.Blocked ? string.Format(Strings.TargetRenameInUseFormat, Name) : "";
+
+    public bool HasRenameNote => RenameNote.Length > 0;
+
+    /// <summary>読み上げ用の、結果・名前を変えられない理由・競合の理由（無効のチェックには Tab で届かないため、ここにも入れる）。</summary>
+    public string DetailText => string.Join(" ", new[] { ResultText, RenameNote, IssueText }.Where(s => s.Length > 0));
+
+    /// <summary>名前の変更だけを切り替える。変えられない状態・行の選択を外して隠れている間は、何もせずに false。</summary>
+    public bool ToggleRename()
+    {
+        if (Import is null || !ShowDetail || !CanRename) return false;
+        Import.SetUseSourceName(!Import.UseSourceName);
+        Changed(nameof(Import));
+        return true;
+    }
+
+    /// <summary>選んだ行（ファイルのカテゴリ ID）ごとの指定。</summary>
+    public static Dictionary<Guid, MergeRequest> Requests(IReadOnlyList<CategoryChoice> choices) =>
+        choices.Where(c => c.IsChecked).ToDictionary(c => c.Category.Id, c => c.Import!.ToRequest());
+
+    /// <summary>全体を計画し直し、各行に取り込んだ後の名前・取り込み方・名前の変更・競合を表示する。</summary>
+    public static MergePlan ShowPlan(TemplateLibrary current, TemplateLibrary file, IReadOnlyList<CategoryChoice> all)
+    {
+        var plan = LibraryMerge.Plan(current, file, Requests(all));
+        var steps = plan.Steps.ToDictionary(p => p.Source.Id);
+        var issues = plan.Issues.ToLookup(i => i.Source.Id);
+        foreach (var choice in all)
+        {
+            choice.ResultText = steps.TryGetValue(choice.Category.Id, out var step) ? ImportText.Result(step, choice.Import!.Kind) : "";
+            choice.IssueText = string.Join(Environment.NewLine, issues[choice.Category.Id].Select(ImportText.Issue));
+            choice.ShowRenameOption(choice.Import!.RenameOption(current, choice.Name));
+        }
+        return plan;
+    }
+
+    private void ShowRenameOption(RenameOption option)
+    {
+        _rename = option;
+        Changed(nameof(RenameChecked));
+        Changed(nameof(ShowRename));
+        Changed(nameof(CanRename));
+        Changed(nameof(RenameNote));
+        Changed(nameof(HasRenameNote));
+        Changed(nameof(DetailText));
+    }
 
     /// <summary>指定を変えた後に、項目・選択を表示し直す。</summary>
     public void RefreshModes()
@@ -165,6 +232,8 @@ public sealed class CategoryChoice : INotifyPropertyChanged
         {
             // 置き換え先を決めた行だけ、今の状態を示す項目を出す（同じ［置き換え先を選ぶ…］をもう一度選べるように）。
             var target = Import?.Kind == ImportKind.Target;
+            // 項目は差し替えず、文字だけを変える（差し替えると選択がずれる）。
+            _choose.Text = target ? Strings.ButtonChooseAgain : Strings.SelectModeChoose;
             if (target && !Modes.Contains(_target)) Modes.Insert(Modes.Count - 1, _target);
             Changed(nameof(SelectedMode));
             if (!target) Modes.Remove(_target);
@@ -259,7 +328,7 @@ public partial class CategorySelectWindow : Window
 
     private void OnChoiceChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (_updating || e.PropertyName is not (nameof(CategoryChoice.IsChecked) or nameof(CategoryChoice.SelectedMode))) return;
+        if (_updating || e.PropertyName is not (nameof(CategoryChoice.IsChecked) or nameof(CategoryChoice.SelectedMode) or nameof(CategoryChoice.Import))) return;
         RefreshAll();
     }
 
@@ -300,7 +369,7 @@ public partial class CategorySelectWindow : Window
 
     /// <summary>
     /// 行にフォーカスがあるときの Space でチェックを切り替える（行の中のボタン・プルダウンの Space は奪わない）。
-    /// 追加インポートでは、Tab で行 → プルダウン → 競合のボタン → 一覧の次の部品の順に動かす（既定の一覧は行の中の部品に入らない）。
+    /// 追加インポートでは、Tab で行 → プルダウン → 名前の変更 → 競合のボタン → 一覧の次の部品の順に動かす（既定の一覧は行の中の部品に入らない）。
     /// </summary>
     private void OnListKeyDown(object sender, KeyEventArgs e)
     {
@@ -369,7 +438,7 @@ public partial class CategorySelectWindow : Window
         return element as ListBoxItem;
     }
 
-    /// <summary>行の中の、いま操作できる部品（プルダウン・競合のボタン）。</summary>
+    /// <summary>行の中の、いま操作できる部品（プルダウン・名前の変更・競合のボタン）。行の選択のチェックは Focusable でないので入らない。</summary>
     private static List<UIElement> Parts(DependencyObject root)
     {
         var parts = new List<UIElement>();
@@ -381,13 +450,52 @@ public partial class CategorySelectWindow : Window
             for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
             {
                 var child = VisualTreeHelper.GetChild(parent, i);
-                if (child is not (ComboBox or Button)) Collect(child);
+                if (child is not (ComboBox or CheckBox or Button)) Collect(child);
                 else if (child is UIElement { IsVisible: true, IsEnabled: true, Focusable: true } part) parts.Add(part);
             }
         }
     }
 
     // ---- 取り込み方 ----
+
+    /// <summary>行での名前の変更。上の行の高さが変わっても、操作した行を画面の同じ位置に保つ（仕様書 §17.5）。</summary>
+    private void OnRenameToggle(object? sender, EventArgs e)
+    {
+        if (sender is not RenameCheckBox { DataContext: CategoryChoice choice } box || RowOf(box) is not { } row) return;
+        var top = TopOf(row);
+        var focused = box.IsKeyboardFocused;
+        if (!choice.ToggleRename()) return;
+        // 名前が使用中のまま OFF に戻すと無効になり、フォーカスを持てない。
+        if (focused && !choice.CanRename) FocusRow(choice);
+        KeepRowAt(choice, top);
+    }
+
+    private double TopOf(ListBoxItem row) => row.TranslatePoint(default, List).Y;
+
+    private void KeepRowAt(CategoryChoice choice, double top)
+    {
+        if (ScrollerOf(List) is not { } scroller) return;
+        // 画面外の行の高さは見積もりのため、直した後にもう一度ずれることがある。
+        for (var i = 0; i < 3; i++)
+        {
+            List.UpdateLayout();
+            if (List.ItemContainerGenerator.ContainerFromItem(choice) is not ListBoxItem row) return;
+            var moved = TopOf(row) - top;
+            if (Math.Abs(moved) < 0.5) return;
+            scroller.ScrollToVerticalOffset(scroller.VerticalOffset + moved);
+        }
+        List.UpdateLayout();
+    }
+
+    private static ScrollViewer? ScrollerOf(DependencyObject parent)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if ((child as ScrollViewer ?? ScrollerOf(child)) is { } found) return found;
+        }
+        return null;
+    }
 
     private void OnSwitchToAdd(object sender, RoutedEventArgs e)
     {

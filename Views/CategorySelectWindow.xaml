@@ -37,6 +37,14 @@
                               PreviewKeyDown="OnModeKeyDown" PreviewMouseWheel="OnModeWheel"
                               AutomationProperties.Name="{Binding ModeName}" AutomationProperties.HelpText="{Binding DetailText}" />
                     <TextBlock Text="{Binding ResultText}" Foreground="#555" FontSize="12" TextWrapping="Wrap" Margin="0,3,0,0" />
+                    <!-- 名前の「_」がアクセスキーにならないよう、文字列ではなく TextBlock を入れる。表示は指定に従う（一方向）。 -->
+                    <v:RenameCheckBox IsChecked="{Binding RenameChecked, Mode=OneWay}" IsEnabled="{Binding CanRename}" ToggleRequested="OnRenameToggle"
+                                      Visibility="{Binding ShowRename, Converter={StaticResource BoolToVisibility}}" Margin="0,4,0,0"
+                                      AutomationProperties.Name="{Binding RenameText}" AutomationProperties.HelpText="{Binding RenameNote}">
+                        <TextBlock Text="{Binding RenameText}" TextWrapping="Wrap" />
+                    </v:RenameCheckBox>
+                    <TextBlock Text="{Binding RenameNote}" Foreground="#555" FontSize="12" TextWrapping="Wrap" Margin="20,2,0,0"
+                               Visibility="{Binding HasRenameNote, Converter={StaticResource BoolToVisibility}}" />
                     <StackPanel Visibility="{Binding HasIssue, Converter={StaticResource BoolToVisibility}}">
                         <TextBlock Text="{Binding IssueText}" Foreground="Firebrick" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,3" />
                         <StackPanel Orientation="Horizontal">
